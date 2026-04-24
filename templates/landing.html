@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drishthi</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Alpine.js -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        dark: '#0f172a',
+                        card: '#1e293b',
+                        primary: '#38bdf8',
+                        accent: '#818cf8',
+                        warning: '#fbbf24'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #0f172a; color: #f8fafc; }
+        
+        /* Subtle grid background pattern */
+        .bg-grid-pattern {
+            background-size: 40px 40px;
+            background-image: 
+                linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+        }
+    </style>
+</head>
+<body class="antialiased bg-grid-pattern min-h-screen flex flex-col relative overflow-hidden overflow-y-auto">
+
+    <!-- Gradient Orbs for background depth (contained within overflow-hidden body) -->
+    <div class="fixed top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-primary/10 blur-[100px] pointer-events-none z-0"></div>
+    <div class="fixed bottom-[-10%] right-[-10%] w-[30%] h-[40%] rounded-full bg-accent/10 blur-[120px] pointer-events-none z-0"></div>
+
+    <!-- Navigation -->
+    <nav class="sticky top-0 z-50 bg-dark/80 backdrop-blur-md border-b border-slate-800" x-data="{ mobileMenuOpen: false }">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <!-- Logo area placeholder -->
+                <div class="flex-shrink-0 flex items-center gap-2">
+                    <svg class="h-8 w-8 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                    </svg>
+                    <span class="font-bold text-xl tracking-tight text-white">Drishthi</span>
+                </div>
+                
+                <!-- Desktop Nav -->
+                <div class="hidden md:flex flex-1 justify-end items-center gap-6">
+                    <a href="#features" class="text-sm font-medium text-slate-300 hover:text-white transition-colors">Features</a>
+                    <a href="#how-it-works" class="text-sm font-medium text-slate-300 hover:text-white transition-colors">How it Works</a>
+                    
+                    {% if role %}
+                        {% if role == 'ngo_admin' %}
+                            <a href="{{ url_for('ngo_dashboard') }}" class="inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-primary hover:bg-sky-500 shadow-lg shadow-primary/20 transition-all">Go to Command Center</a>
+                        {% else %}
+                            <a href="{{ url_for('volunteer') }}" class="inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-accent hover:bg-indigo-500 shadow-lg shadow-accent/20 transition-all">Go to Field App</a>
+                        {% endif %}
+                    {% else %}
+                        <a href="{{ url_for('auth.login') }}" class="text-sm font-medium text-slate-300 hover:text-white transition-colors">Login</a>
+                        <a href="{{ url_for('auth.login') }}" class="inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-primary hover:bg-sky-500 shadow-lg shadow-primary/20 transition-all">Get Started</a>
+                    {% endif %}
+                </div>
+
+                <!-- Mobile menu button -->
+                <div class="-mr-2 flex items-center md:hidden">
+                    <button type="button" @click="mobileMenuOpen = !mobileMenuOpen" class="inline-flex items-center justify-center p-2 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary">
+                        <svg x-show="!mobileMenuOpen" class="h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                        </svg>
+                        <svg x-show="mobileMenuOpen" x-cloak class="h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobile Menu -->
+        <div x-show="mobileMenuOpen" x-cloak class="md:hidden border-b border-slate-800 bg-dark">
+            <div class="px-2 pt-2 pb-3 space-y-1 sm:px-3">
+                <a href="#features" class="block px-3 py-2 rounded-md text-base font-medium text-slate-300 hover:text-white hover:bg-slate-800">Features</a>
+                <a href="#how-it-works" class="block px-3 py-2 rounded-md text-base font-medium text-slate-300 hover:text-white hover:bg-slate-800">How it Works</a>
+                {% if role %}
+                    {% if role == 'ngo_admin' %}
+                        <a href="{{ url_for('ngo_dashboard') }}" class="block px-3 py-2 rounded-md text-base font-medium text-primary hover:text-sky-400 hover:bg-slate-800">Dashboard</a>
+                    {% else %}
+                        <a href="{{ url_for('volunteer') }}" class="block px-3 py-2 rounded-md text-base font-medium text-primary hover:text-sky-400 hover:bg-slate-800">Field App</a>
+                    {% endif %}
+                {% else %}
+                    <a href="{{ url_for('auth.login') }}" class="block px-3 py-2 rounded-md text-base font-medium text-slate-300 hover:text-white hover:bg-slate-800">Login</a>
+                    <a href="{{ url_for('auth.login') }}" class="block px-3 py-2 rounded-md text-base font-medium text-primary hover:text-sky-400 hover:bg-slate-800">Get Started</a>
+                {% endif %}
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <main class="flex-grow flex items-center justify-center px-4 sm:px-6 lg:px-8 py-24 relative z-10 w-full">
+        <div class="text-center max-w-4xl mx-auto">
+            <h1 class="text-5xl md:text-7xl font-extrabold tracking-tight mb-6 leading-tight">
+                Drishthi — <span class="bg-clip-text text-transparent bg-gradient-to-r from-primary to-accent">See the Crisis</span>
+            </h1>
+            
+            <p class="mt-4 text-xl md:text-2xl text-slate-400 leading-relaxed max-w-3xl mx-auto font-medium">
+                Data-Driven Volunteer Coordination for Social Impact. Gathering scattered field data to map urgent needs using AI and spatial intelligence.
+            </p>
+            
+            <div class="mt-10 flex flex-col sm:flex-row gap-4 justify-center items-center">
+                <a href="{{ url_for('auth.register', tab='ngo') }}" class="w-full sm:w-auto px-8 py-4 border border-transparent text-base md:text-lg font-semibold rounded-lg text-white bg-primary hover:bg-sky-500 shadow-lg shadow-primary/20 transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-dark focus:ring-primary">
+                    Register as NGO
+                </a>
+                <a href="{{ url_for('auth.register', tab='volunteer') }}" class="w-full sm:w-auto px-8 py-4 border border-slate-700 text-base md:text-lg font-semibold rounded-lg text-slate-200 bg-card hover:bg-slate-800 hover:border-slate-600 transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-dark focus:ring-slate-500">
+                    Join as Volunteer
+                </a>
+            </div>
+        </div>
+    </main>
+
+    <!-- The Intelligence (Features) Section -->
+    <section id="features" class="py-24 relative z-10 w-full">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16">
+                <h2 class="text-3xl md:text-4xl font-bold tracking-tight text-white">Not Just Another Forms App</h2>
+                <p class="mt-4 text-lg text-slate-400">Powered by statistical anomaly detection, historical context, and AI synthesis.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- Card 1 -->
+                <div class="bg-card/70 border border-slate-800 rounded-2xl p-8 backdrop-blur-sm hover:border-primary/50 transition-colors">
+                    <div class="h-12 w-12 bg-primary/10 rounded-xl flex items-center justify-center mb-6">
+                        <svg class="h-6 w-6 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                    </div>
+                    <h3 class="text-xl font-bold text-white mb-3">H3 Spatial Indexing</h3>
+                    <p class="text-slate-400 text-sm leading-relaxed">
+                        Every field response is snapped to Uber's H3 hexagonal grid. Our data engine groups scattered surveys visually, completely eliminating GPS noise and finding local hotspots instantly across distinct rural segments.
+                    </p>
+                </div>
+
+                <!-- Card 2 -->
+                <div class="bg-card/70 border border-slate-800 rounded-2xl p-8 backdrop-blur-sm hover:border-accent/50 transition-colors">
+                    <div class="h-12 w-12 bg-accent/10 rounded-xl flex items-center justify-center mb-6">
+                        <svg class="h-6 w-6 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                        </svg>
+                    </div>
+                    <h3 class="text-xl font-bold text-white mb-3">Z-Score Anomaly Engine</h3>
+                    <p class="text-slate-400 text-sm leading-relaxed">
+                        Manual alerts are inefficient. Our system runs map-wide standard deviation checks. When a specific region spikes above normal statistical thresholds, the dashboard mathematically highlights the crisis before anyone manually flags it.
+                    </p>
+                </div>
+
+                <!-- Card 3 -->
+                <div class="bg-card/70 border border-slate-800 rounded-2xl p-8 backdrop-blur-sm hover:border-warning/50 transition-colors">
+                    <div class="h-12 w-12 bg-warning/10 rounded-xl flex items-center justify-center mb-6">
+                        <svg class="h-6 w-6 text-warning" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <h3 class="text-xl font-bold text-white mb-3">Historical Context Engine</h3>
+                    <p class="text-slate-400 text-sm leading-relaxed">
+                        A new survey doesn't just look at itself in isolation. The engine retrieves 6 months of historical data from neighboring K-3 hex rings to identify emerging trends, tracking whether an issue is new or a recurring systemic failure.
+                    </p>
+                </div>
+
+                <!-- Card 4 -->
+                <div class="bg-card/70 border border-slate-800 rounded-2xl p-8 backdrop-blur-sm hover:border-purple-500/50 transition-colors">
+                    <div class="h-12 w-12 bg-purple-500/10 rounded-xl flex items-center justify-center mb-6">
+                        <svg class="h-6 w-6 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                    </div>
+                    <h3 class="text-xl font-bold text-white mb-3">AI Triage Synthesis</h3>
+                    <p class="text-slate-400 text-sm leading-relaxed">
+                        Data is just numbers until it's actionable. Google Gemini analyzes high-density anomaly zones to synthesize plain-text SitReps and targeted action items for NGOs before deploying volunteers.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- How It Works Section -->
+    <section id="how-it-works" class="py-24 relative z-10 w-full">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+            <h2 class="text-3xl lg:text-4xl font-bold text-center text-white mb-16">The Coordination Pipeline</h2>
+            
+            <div class="space-y-12">
+                <!-- Step 1 -->
+                <div class="flex flex-col md:flex-row gap-6 items-start">
+                    <div class="flex-shrink-0 flex items-center justify-center w-12 h-12 rounded-full border border-primary text-primary font-bold text-lg bg-primary/10 shadow-[0_0_15px_rgba(56,189,248,0.2)]">1</div>
+                    <div class="pt-2">
+                        <h4 class="text-xl font-bold text-white mb-2">Collect (Offline-First)</h4>
+                        <p class="text-slate-400">Volunteers use a resilient mobile web app to collect field survey data. Even when offline deep in rural segments, the app securely queues form submissions holding GPS telemetry and syncs automatically when connection restores.</p>
+                    </div>
+                </div>
+
+                <!-- Step 2 -->
+                <div class="flex flex-col md:flex-row gap-6 items-start">
+                    <div class="flex-shrink-0 flex items-center justify-center w-12 h-12 rounded-full border border-accent text-accent font-bold text-lg bg-accent/10 shadow-[0_0_15px_rgba(129,140,248,0.2)]">2</div>
+                    <div class="pt-2">
+                        <h4 class="text-xl font-bold text-white mb-2">Detect (The Smart Space)</h4>
+                        <p class="text-slate-400">The cloud groups thousands of surveys into their respective Hexagonal grids. Z-Score computations isolate localized statistical blowups (e.g., an abnormal spike in medical issues) against historically normal baselines.</p>
+                    </div>
+                </div>
+
+                <!-- Step 3 -->
+                <div class="flex flex-col md:flex-row gap-6 items-start">
+                    <div class="flex-shrink-0 flex items-center justify-center w-12 h-12 rounded-full border border-emerald-400 text-emerald-400 font-bold text-lg bg-emerald-400/10 shadow-[0_0_15px_rgba(52,211,153,0.2)]">3</div>
+                    <div class="pt-2">
+                        <h4 class="text-xl font-bold text-white mb-2">Dispatch (Proximity & Skill matching)</h4>
+                        <p class="text-slate-400">No manual phone calls. The NGO admin adjusts a blast radius slider over a broken zone. Any certified volunteer nearby holding matching skills natively receives a high-priority push to handle the crisis immediately.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section class="py-20 z-10 relative w-full">
+        <div class="max-w-4xl mx-auto px-4 text-center">
+            <h2 class="text-3xl font-bold text-white mb-6">Ready to empower your community?</h2>
+            <p class="text-slate-400 mb-8 max-w-2xl mx-auto">Skip the spreadsheets and guesswork. Start making data-driven decisions that immediately impact those who need it most.</p>
+            {% if role %}
+                {% if role == 'ngo_admin' %}
+                    <a href="{{ url_for('ngo_dashboard') }}" class="inline-flex items-center justify-center px-8 py-3 border border-transparent text-base font-medium rounded-md text-white bg-primary hover:bg-sky-500 transition-colors shadow-lg shadow-primary/20">Go to Dashboard</a>
+                {% else %}
+                    <a href="{{ url_for('volunteer') }}" class="inline-flex items-center justify-center px-8 py-3 border border-transparent text-base font-medium rounded-md text-white bg-accent hover:bg-indigo-500 transition-colors shadow-lg shadow-accent/20">Go to Field App</a>
+                {% endif %}
+            {% else %}
+                <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                    <a href="{{ url_for('auth.login') }}" class="inline-flex items-center justify-center px-8 py-3 border border-transparent text-base font-medium rounded-md text-white bg-primary hover:bg-sky-500 transition-colors shadow-lg shadow-primary/20">Create an Account</a>
+                    <a href="{{ url_for('auth.login') }}" class="inline-flex items-center justify-center px-8 py-3 border border-slate-700 text-base font-medium rounded-md text-slate-300 bg-card hover:bg-slate-800 transition-colors">Sign in</a>
+                </div>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800/80 mt-auto bg-dark py-8 z-10 relative w-full">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between">
+            <div class="text-slate-400 text-sm">
+                Built by Harsh
+            </div>
+            <div class="flex gap-4 mt-4 md:mt-0">
+                <!-- Placeholders for icons if needed -->
+                <span class="text-slate-500 text-sm">Drishthi</span>
+            </div>
+        </div>
+    </footer>
+</body>
+</html>

@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Access - Drishthi</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        dark: '#0f172a',
+                        card: '#1e293b',
+                        primary: '#38bdf8',
+                        accent: '#818cf8',
+                        warning: '#fbbf24'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #0f172a; color: #f8fafc; }
+        
+        .bg-grid-pattern {
+            background-size: 40px 40px;
+            background-image: 
+                linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+        }
+        
+        #reg-map {
+            width: 100%; height: 200px;
+            border-radius: 0.5rem;
+            background: #111;
+        }
+
+        #ngo-dropdown {
+            max-height: 200px; overflow-y: auto;
+        }
+        
+        /* Map hidden by default to prevent google maps initialization glitch in hidden divs */
+        .form-panel { display: none; }
+        .form-panel.active { display: block; animation: fadeIn 0.3s ease-in-out; }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="antialiased bg-grid-pattern min-h-screen flex items-center justify-center p-4 relative overflow-y-auto">
+    <!-- Gradient Orbs -->
+    <div class="fixed top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-primary/20 blur-[100px] pointer-events-none z-0"></div>
+    <div class="fixed bottom-[-10%] right-[-10%] w-[30%] h-[40%] rounded-full bg-accent/20 blur-[120px] pointer-events-none z-0"></div>
+
+    <div class="w-full max-w-lg bg-card/80 backdrop-blur-md rounded-2xl border border-slate-800 shadow-2xl p-8 relative z-10 my-8">
+        
+        <div class="text-center mb-8">
+            <a href="/" class="inline-flex items-center text-sm font-medium text-slate-400 hover:text-white transition-colors mb-6 bg-dark/50 px-3 py-1.5 rounded-full border border-slate-700">
+                <svg class="h-4 w-4 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+                Back to Home
+            </a>
+
+            <div class="flex justify-center mb-4">
+                 <svg class="h-10 w-10 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                </svg>
+            </div>
+            <h1 class="text-3xl font-extrabold text-white tracking-tight">Drishthi</h1>
+        </div>
+
+        {% if registered == 'volunteer' and vol_id %}
+        <div class="bg-emerald-400/10 border border-emerald-400/30 text-emerald-400 rounded-lg p-4 mb-6 text-sm">
+            Registration successful. Your volunteer ID is:<br />
+            <span class="inline-block mt-2 px-3 py-1 bg-emerald-400/20 text-white font-mono rounded text-base font-bold">{{ vol_id }}</span><br />
+            <span class="block mt-2 opacity-80">Save this — you need it to log in.</span>
+        </div>
+        {% elif registered == 'ngo' %}
+        <div class="bg-emerald-400/10 border border-emerald-400/30 text-emerald-400 rounded-lg p-4 mb-6 text-sm">
+            Organisation registered. Sign in with your email and password.
+        </div>
+        {% endif %}
+
+        {% if error %}
+        <div class="bg-red-400/10 border border-red-400/30 text-red-400 rounded-lg p-4 mb-6 text-sm">
+            {{ error }}
+        </div>
+        {% endif %}
+
+        <!-- Tab Switcher -->
+        <div class="flex p-1 space-x-1 bg-dark/50 rounded-xl mb-8 border border-slate-800">
+            <button type="button" class="tab-btn w-full py-2.5 text-sm font-medium leading-5 transition-colors rounded-lg focus:outline-none {% if active_tab == 'login' or not active_tab %}bg-card shadow text-white{% else %}text-slate-400 hover:text-white hover:bg-slate-800/50{% endif %}" onclick="switchTab('login')">
+                Login
+            </button>
+            <button type="button" class="tab-btn w-full py-2.5 text-sm font-medium leading-5 transition-colors rounded-lg focus:outline-none {% if active_tab == 'volunteer' %}bg-card shadow text-white{% else %}text-slate-400 hover:text-white hover:bg-slate-800/50{% endif %}" onclick="switchTab('volunteer')">
+                Volunteer
+            </button>
+            <button type="button" class="tab-btn w-full py-2.5 text-sm font-medium leading-5 transition-colors rounded-lg focus:outline-none {% if active_tab == 'ngo' %}bg-card shadow text-white{% else %}text-slate-400 hover:text-white hover:bg-slate-800/50{% endif %}" onclick="switchTab('ngo')">
+                NGO
+            </button>
+        </div>
+
+        <!-- ══════════════════════════════════
+             LOGIN FORM
+        ══════════════════════════════════ -->
+        <div id="panel-login" class="form-panel {% if active_tab == 'login' or not active_tab %}active{% endif %}">
+            <form method="POST" action="/login" class="space-y-6">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                
+                <div>
+                    <label for="login_id" class="block text-sm font-medium text-slate-300 mb-2">Email or Volunteer ID</label>
+                    <input type="text" id="login_id" name="login_id" placeholder="admin@ngo.org  or  VOL-123" autocomplete="username" value="{{ vol_id if vol_id else '' }}" required class="w-full px-4 py-3 bg-dark/50 border border-slate-700 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all" />
+                    <p class="mt-2 text-xs text-slate-500">NGO admins use email &bull; Field volunteers use ID</p>
+                </div>
+
+                <div>
+                    <label for="password" class="block text-sm font-medium text-slate-300 mb-2">Password / PIN</label>
+                    <input type="password" id="password" name="password" placeholder="••••••••" autocomplete="current-password" required class="w-full px-4 py-3 bg-dark/50 border border-slate-700 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all" />
+                </div>
+
+                <button type="submit" class="w-full py-4 px-4 bg-primary hover:bg-sky-500 text-white font-bold rounded-lg shadow-lg shadow-primary/20 transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-dark focus:ring-primary">
+                    Access System
+                </button>
+            </form>
+        </div>
+
+        <!-- ══════════════════════════════════
+             VOLUNTEER FORM
+        ══════════════════════════════════ -->
+        <div id="panel-volunteer" class="form-panel {% if active_tab == 'volunteer' %}active{% endif %}">
+            <form method="POST" action="/register/volunteer" onsubmit="return validateVolForm(event)" class="space-y-6">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <div>
+                    <label for="vol-name" class="block text-sm font-medium text-slate-300 mb-2">Full Name</label>
+                    <input type="text" id="vol-name" name="name" placeholder="Jane Doe" required class="w-full px-4 py-3 bg-dark/50 border border-slate-700 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all" />
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-300 mb-2">NGO / Organisation</label>
+                    <div class="relative">
+                        <input type="text" id="ngo-search" placeholder="Search NGO..." autocomplete="off" class="w-full px-4 py-3 bg-dark/50 border border-slate-700 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all" />
+                        <div id="ngo-dropdown" class="absolute w-full mt-1 bg-dark/95 backdrop-blur-md border border-slate-700 rounded-lg shadow-lg z-50 hidden drop-menu"></div>
+                        <input type="hidden" id="ngo-hidden" name="ngo_id" required />
+                    </div>
+                    <p class="mt-2 text-xs text-slate-500">Only registered NGOs are shown.</p>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-300 mb-2">Skills <span class="text-xs text-slate-500 font-normal">(select all that apply)</span></label>
+                    <div id="skills-container" class="bg-dark/30 p-4 border border-slate-700/50 rounded-lg">
+                        <p class="text-sm text-slate-500">Loading skills...</p>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-300 mb-2">Base Location <span class="text-red-400 text-xs font-normal">* required</span></label>
+                    <div id="reg-map" class="shadow-inner border border-slate-700"></div>
+                    <p class="mt-2 text-xs text-slate-400">Click the map to pin your home/base location.</p>
+                    <p id="coord-display" class="mt-1 text-sm font-mono text-slate-500">No location set — click the map.</p>
+                    <input type="hidden" id="lat-input" name="lat" />
+                    <input type="hidden" id="lng-input" name="lng" />
+                </div>
+
+                <div>
+                    <label for="vol-password" class="block text-sm font-medium text-slate-300 mb-2">Password / PIN</label>
+                    <input type="password" id="vol-password" name="password" placeholder="Min. 4 characters" required class="w-full px-4 py-3 bg-dark/50 border border-slate-700 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all" />
+                </div>
+
+                <button type="submit" class="w-full flex items-center justify-center py-4 px-4 bg-accent hover:bg-indigo-500 text-white font-bold rounded-lg shadow-lg shadow-accent/20 transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-dark focus:ring-accent">
+                    Register as Volunteer
+                </button>
+            </form>
+        </div>
+
+        <!-- ══════════════════════════════════
+             NGO FORM
+        ══════════════════════════════════ -->
+        <div id="panel-ngo" class="form-panel {% if active_tab == 'ngo' %}active{% endif %}">
+            <form method="POST" action="/register/ngo" class="space-y-6">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <div>
+                    <label for="org-name" class="block text-sm font-medium text-slate-300 mb-2">Organisation Name</label>
+                    <input type="text" id="org-name" name="org_name" placeholder="e.g. Red Cross Delhi" required class="w-full px-4 py-3 bg-dark/50 border border-slate-700 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all" />
+                </div>
+
+                <div>
+                    <label for="ngo-email" class="block text-sm font-medium text-slate-300 mb-2">Admin Email</label>
+                    <input type="email" id="ngo-email" name="email" placeholder="admin@yourorg.org" required class="w-full px-4 py-3 bg-dark/50 border border-slate-700 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all" />
+                    <p class="mt-2 text-xs text-slate-500">This will be your login username.</p>
+                </div>
+
+                <div>
+                    <label for="ngo-password" class="block text-sm font-medium text-slate-300 mb-2">Password</label>
+                    <input type="password" id="ngo-password" name="password" placeholder="Min. 6 characters" required class="w-full px-4 py-3 bg-dark/50 border border-slate-700 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all" />
+                </div>
+
+                <button type="submit" class="w-full py-4 px-4 bg-primary hover:bg-sky-500 text-white font-bold rounded-lg shadow-lg shadow-primary/20 transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-dark focus:ring-primary">
+                    Register Organisation
+                </button>
+            </form>
+        </div>
+
+    </div>
+
+<!-- Scripts -->
+<script>
+    // ── Tab switching ────────────────────────────────────────────────
+    function switchTab(tab) {
+        document.getElementById('panel-login').classList.toggle('active', tab === 'login');
+        document.getElementById('panel-volunteer').classList.toggle('active', tab === 'volunteer');
+        document.getElementById('panel-ngo').classList.toggle('active', tab === 'ngo');
+        
+        let buttons = document.querySelectorAll('.tab-btn');
+        buttons[0].className = (tab === 'login') ? 'tab-btn w-full py-2.5 text-sm font-medium leading-5 transition-colors rounded-lg focus:outline-none bg-card shadow text-white' : 'tab-btn w-full py-2.5 text-sm font-medium leading-5 transition-colors rounded-lg focus:outline-none text-slate-400 hover:text-white hover:bg-slate-800/50';
+        buttons[1].className = (tab === 'volunteer') ? 'tab-btn w-full py-2.5 text-sm font-medium leading-5 transition-colors rounded-lg focus:outline-none bg-card shadow text-white' : 'tab-btn w-full py-2.5 text-sm font-medium leading-5 transition-colors rounded-lg focus:outline-none text-slate-400 hover:text-white hover:bg-slate-800/50';
+        buttons[2].className = (tab === 'ngo') ? 'tab-btn w-full py-2.5 text-sm font-medium leading-5 transition-colors rounded-lg focus:outline-none bg-card shadow text-white' : 'tab-btn w-full py-2.5 text-sm font-medium leading-5 transition-colors rounded-lg focus:outline-none text-slate-400 hover:text-white hover:bg-slate-800/50';
+
+        if (tab === 'volunteer' && !window._regMapInit) initRegMap();
+        
+        // Update URL to match state without reload to help browser back behavior
+        const url = new URL(window.location);
+        url.pathname = tab === 'login' ? '/login' : '/register';
+        if (tab !== 'login') url.searchParams.set('tab', tab);
+        window.history.replaceState({}, '', url);
+    }
+
+    // ── NGO searchable dropdown ───────────────────────────────────────
+    let _ngos = [];
+    const ngoSearch   = document.getElementById('ngo-search');
+    const ngoDropdown = document.getElementById('ngo-dropdown');
+    const ngoHidden   = document.getElementById('ngo-hidden');
+
+    async function loadNGOs() {
+        try {
+            const res  = await fetch('/api/register/ngos');
+            _ngos      = await res.json();
+        } catch(e) { _ngos = []; }
+        renderNGODropdown('');
+    }
+
+    function renderNGODropdown(q) {
+        const term    = q.toLowerCase();
+        const matches = _ngos.filter(n => n.name.toLowerCase().includes(term) ||
+                                          n.ngo_id.toLowerCase().includes(term));
+        ngoDropdown.innerHTML = '';
+        if (!matches.length) {
+            ngoDropdown.innerHTML = '<div class="px-4 py-3 text-sm text-slate-500">No NGOs found</div>';
+        } else {
+            matches.forEach(n => {
+                const d = document.createElement('div');
+                d.className = 'px-4 py-3 text-sm text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer transition-colors';
+                d.textContent = n.name;
+                d.addEventListener('mousedown', () => selectNGO(n));
+                ngoDropdown.appendChild(d);
+            });
+        }
+    }
+
+    function selectNGO(n) {
+        ngoSearch.value    = n.name;
+        ngoHidden.value    = n.ngo_id;
+        ngoDropdown.classList.add('hidden');
+    }
+
+    ngoSearch.addEventListener('focus',  () => { ngoDropdown.classList.remove('hidden'); renderNGODropdown(ngoSearch.value); });
+    ngoSearch.addEventListener('blur',   () => setTimeout(() => ngoDropdown.classList.add('hidden'), 200));
+    ngoSearch.addEventListener('input',  () => { ngoHidden.value = ''; renderNGODropdown(ngoSearch.value); });
+
+    // ── Skills checkboxes ─────────────────────────────────────────────
+    async function loadSkills() {
+        const container = document.getElementById('skills-container');
+        try {
+            const res    = await fetch('/api/skills');
+            const skills = await res.json();
+            if (!skills.length) { container.innerHTML = '<p class="text-sm text-slate-500">No skills configured.</p>'; return; }
+            container.innerHTML = '<div class="grid grid-cols-2 gap-3" id="skills-grid"></div>';
+            const grid = document.getElementById('skills-grid');
+            skills.forEach(s => {
+                const item = document.createElement('label');
+                item.className = 'flex items-center gap-3 p-3 border border-slate-700/50 rounded-lg cursor-pointer hover:border-primary/50 hover:bg-slate-800/30 transition-all select-none';
+                item.innerHTML = `<input type="checkbox" name="skills" value="${s.name}" class="w-4 h-4 text-primary bg-dark border-slate-600 rounded focus:ring-primary focus:ring-2" />
+                                  <span class="text-xs font-medium text-slate-300">${s.label}</span>`;
+                const cb = item.querySelector('input');
+                cb.addEventListener('change', () => {
+                    if(cb.checked) {
+                        item.classList.add('border-primary', 'bg-primary/5');
+                        item.classList.remove('border-slate-700/50');
+                        item.querySelector('span').classList.replace('text-slate-300', 'text-white');
+                    } else {
+                        item.classList.remove('border-primary', 'bg-primary/5');
+                        item.classList.add('border-slate-700/50');
+                        item.querySelector('span').classList.replace('text-white', 'text-slate-300');
+                    }
+                });
+                grid.appendChild(item);
+            });
+        } catch(e) {
+            container.innerHTML = '<p class="text-sm text-red-500">Could not load skills.</p>';
+        }
+    }
+
+    // ── Google Maps location picker ───────────────────────────────────
+    window._regMapInit = false;
+    let _regPin = null;
+
+    function initRegMap() {
+        window._regMapInit = true;
+        const mapEl = document.getElementById('reg-map');
+        const map = new google.maps.Map(mapEl, {
+            center: { lat: 22.5, lng: 80.0 },
+            zoom: 5,
+            mapTypeId: 'roadmap',
+            styles: [
+                { elementType: 'geometry',   stylers: [{ color: '#1e293b' }] },
+                { elementType: 'labels.text.fill', stylers: [{ color: '#94a3b8' }] },
+                { elementType: 'labels.text.stroke', stylers: [{ color: '#0f172a' }] },
+                { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0f172a' }] },
+                { featureType: 'road',  elementType: 'geometry', stylers: [{ color: '#334155' }] }
+            ],
+            disableDefaultUI: true,
+            zoomControl: true
+        });
+
+        map.addListener('click', (e) => {
+            const lat = e.latLng.lat();
+            const lng = e.latLng.lng();
+            document.getElementById('lat-input').value = lat.toFixed(6);
+            document.getElementById('lng-input').value = lng.toFixed(6);
+            const disp = document.getElementById('coord-display');
+            disp.textContent = `📍 ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+            disp.classList.replace('text-slate-500', 'text-emerald-400');
+            
+            if (_regPin) _regPin.setMap(null);
+            _regPin = new google.maps.Marker({
+                position: e.latLng,
+                map,
+                icon: { path: google.maps.SymbolPath.CIRCLE, scale: 7,
+                        fillColor: '#38bdf8', fillOpacity: 1,
+                        strokeColor: '#fff', strokeWeight: 2 }
+            });
+        });
+    }
+
+    function onMapsReady() {
+        // Only init map if volunteer tab is currently visible
+        const volPanel = document.getElementById('panel-volunteer');
+        if (volPanel.classList.contains('active')) initRegMap();
+    }
+
+    // ── Volunteer form validation ─────────────────────────────────────
+    function validateVolForm(e) {
+        const lat = document.getElementById('lat-input').value;
+        const lng = document.getElementById('lng-input').value;
+        if (!lat || !lng) {
+            e.preventDefault();
+            const disp = document.getElementById('coord-display');
+            disp.textContent = '⚠ You must pin your location on the map before registering.';
+            disp.classList.replace('text-slate-500', 'text-red-400');
+            disp.classList.replace('text-emerald-400', 'text-red-400');
+            document.getElementById('reg-map').scrollIntoView({ behavior: 'smooth' });
+            return false;
+        }
+        return true;
+    }
+
+    // ── Bootstrap ─────────────────────────────────────────────────────
+    document.addEventListener('DOMContentLoaded', () => {
+        loadNGOs();
+        loadSkills();
+    });
+</script>
+<script
+    src="https://maps.googleapis.com/maps/api/js?key={{ GOOGLE_MAPS_API_KEY }}&callback=onMapsReady"
+    async defer>
+</script>
+</body>
+</html>

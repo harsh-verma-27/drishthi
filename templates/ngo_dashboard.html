@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en" style="height:100%;overflow:hidden;">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NGO Survey Command Center</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="{{ url_for('static', filename='js/tags.js') }}"></script>
+    <script defer src="{{ url_for('static', filename='js/ngo_dashboard.js') }}"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        dark: '#0f172a',
+                        panel: '#1e293b',
+                        accent: '#3b82f6',
+                        accent_hover: '#2563eb',
+                        surface: '#334155'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        [x-cloak] { display: none !important; }
+        body { background-color: #0f172a; color: #f8fafc; font-family: 'Inter', sans-serif; margin: 0; padding: 0; }
+        .glass-panel { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.08); }
+        .markdown-body h1 { font-size: 1rem; font-weight: 700; color: #e2e8f0; margin-top: 1.2em; margin-bottom: 0.4em; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 0.3em; }
+        .markdown-body h2 { font-size: 0.9rem; font-weight: 600; color: #e2e8f0; margin-top: 1em; margin-bottom: 0.3em; }
+        .markdown-body h3 { font-size: 0.85rem; font-weight: 600; color: #cbd5e1; margin-top: 0.8em; margin-bottom: 0.3em; }
+        .markdown-body p { color: #cbd5e1; margin-bottom: 0.8em; line-height: 1.5; font-size: 0.8rem; }
+        .markdown-body ul { list-style-type: disc; padding-left: 1.2em; color: #cbd5e1; margin-bottom: 0.8em; }
+        .markdown-body li { margin-bottom: 0.3em; font-size: 0.8rem; line-height: 1.4; }
+        .markdown-body strong { color: #f8fafc; font-weight: 600; }
+        #map { width: 100%; height: 100%; }
+        .loader { border-top-color: #3b82f6; animation: spinner 1.5s linear infinite; }
+        @keyframes spinner { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(30, 41, 59, 0.5); border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(71, 85, 105, 0.8); border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 1); }
+        .tab-active { border-bottom: 2px solid #3b82f6; color: #f8fafc; }
+        .tab-inactive { border-bottom: 2px solid transparent; color: #94a3b8; }
+        .tab-inactive:hover { color: #cbd5e1; }
+    </style>
+</head>
+<body x-data="commandCenter()" x-init="init()" class="h-screen flex flex-col antialiased overflow-hidden">
+
+<!-- ============ TOAST NOTIFICATION (temporary dev + general) ============ -->
+<div x-show="toast.show" x-cloak
+     x-transition:enter="transition ease-out duration-300"
+     x-transition:enter-start="opacity-0 translate-y-2"
+     x-transition:enter-end="opacity-100 translate-y-0"
+     x-transition:leave="transition ease-in duration-200"
+     x-transition:leave-start="opacity-100 translate-y-0"
+     x-transition:leave-end="opacity-0 translate-y-2"
+     :class="toast.type === 'success' ? 'bg-emerald-900/90 border-emerald-600/60 text-emerald-200' : 'bg-red-900/90 border-red-600/60 text-red-200'"
+     class="fixed bottom-6 right-6 z-[100] flex items-center gap-3 px-4 py-3 rounded-xl border shadow-2xl backdrop-blur-sm max-w-sm pointer-events-none">
+    <svg x-show="toast.type === 'success'" class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+    </svg>
+    <svg x-show="toast.type === 'error'" class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+    </svg>
+    <p class="text-xs font-semibold" x-text="toast.message"></p>
+</div>
+
+<!-- ============ NAV BAR ============ -->
+<nav class="glass-panel sticky top-0 z-50 px-6 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-accent flex items-center justify-center font-bold text-white shadow-lg shadow-blue-500/50">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+        </div>
+        <h1 class="text-xl font-bold tracking-tight text-white">NGO Command Center</h1>
+    </div>
+    <div class="flex gap-6">
+        <button @click="currentTab = 'view'" :class="currentTab === 'view' ? 'tab-active' : 'tab-inactive'" class="pb-1 text-sm font-semibold tracking-wide transition-colors duration-200">
+            View Surveys
+        </button>
+        <button @click="currentTab = 'create'" :class="currentTab === 'create' ? 'tab-active' : 'tab-inactive'" class="pb-1 text-sm font-semibold tracking-wide transition-colors duration-200">
+            Create New Survey
+        </button>
+    </div>
+    <div class="flex items-center gap-4">
+        <div class="text-right" x-show="ngoName">
+            <p class="text-sm font-semibold text-white" x-text="ngoName"></p>
+            <p class="text-[10px] text-slate-400 uppercase tracking-widest">NGO Admin</p>
+        </div>
+        <a href="/logout" class="text-xs font-semibold tracking-widest uppercase text-slate-400 border border-slate-600 px-3 py-1.5 rounded hover:border-slate-300 hover:text-slate-200 transition-colors duration-200">Logout</a>
+    </div>
+</nav>
+
+<!-- ============ VIEW SURVEYS TAB ============ -->
+<main x-show="currentTab === 'view'" x-cloak class="flex overflow-hidden flex-1" style="height: calc(100vh - 52px);">
+
+    <!-- ── LEFT: Survey List + Analysis ── -->
+    <aside class="w-80 flex-shrink-0 glass-panel border-r border-slate-700/30 flex flex-col overflow-hidden">
+
+        <!-- Survey List -->
+        <div class="p-4 border-b border-slate-700/30 flex-shrink-0">
+            <h2 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3">Deployed Surveys</h2>
+            <div class="space-y-2 overflow-y-auto custom-scrollbar" style="max-height: 168px;">
+                <template x-for="s in surveys" :key="s.id">
+                    <button @click="selectSurvey(s)"
+                            :class="activeSurvey && activeSurvey.id === s.id ? 'bg-accent/20 border-accent' : 'bg-slate-800/50 border-slate-700 hover:border-slate-500'"
+                            class="w-full text-left p-3 rounded-lg border transition-all duration-200">
+                        <div class="flex items-center justify-between mb-0.5">
+                            <span class="text-xs font-semibold text-white truncate pr-2" x-text="s.title"></span>
+                            <span :class="{
+                                      'bg-emerald-500/20 text-emerald-400': s.status === 'active',
+                                      'bg-slate-500/20 text-slate-400':    s.status === 'finished',
+                                      'bg-yellow-500/20 text-yellow-400':  s.status === 'pending'
+                                  }"
+                                  class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider flex-shrink-0" x-text="s.status"></span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 truncate" x-text="s.objective"></p>
+                    </button>
+                </template>
+            </div>
+        </div>
+
+        <!-- Analysis Panel -->
+        <div class="flex-1 overflow-y-auto custom-scrollbar min-h-0">
+
+            <!-- No survey selected -->
+            <div x-show="!activeSurvey" class="flex flex-col items-center justify-center h-full text-slate-500 p-6 text-center">
+                <svg class="w-12 h-12 mb-3 opacity-30" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+                <p class="text-sm">Select a survey to begin</p>
+            </div>
+
+            <!-- Pending: Schema View -->
+            <div x-show="activeSurvey && activeSurvey.status === 'pending'" class="p-4 space-y-2">
+                <div class="mb-3">
+                    <h3 class="text-sm font-bold text-white" x-text="activeSurvey?.title"></h3>
+                    <p class="text-[11px] text-slate-400 mt-0.5" x-text="activeSurvey?.objective"></p>
+                    <span class="inline-block mt-1.5 bg-yellow-500/20 text-yellow-400 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">Pending Deployment</span>
+                </div>
+
+                <!-- Deploy button + result toast -->
+                <div class="pb-2 border-b border-slate-700/50">
+                    <button @click="deploySurvey(activeSurvey.id)" :disabled="isDeploying"
+                            class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold py-2 rounded-lg transition-colors duration-200 flex items-center justify-center gap-2 shadow-lg shadow-emerald-900/40">
+                        <svg x-show="!isDeploying" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3l14 9-14 9V3z"/>
+                        </svg>
+                        <svg x-show="isDeploying" class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        <span x-text="isDeploying ? 'Deploying...' : 'Deploy Survey'"></span>
+                    </button>
+                    <div x-show="deployResult" x-transition
+                         class="mt-2 text-[10px] font-semibold px-2.5 py-1.5 rounded-lg"
+                         :class="deployResult?.success ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'"
+                         x-text="deployResult?.message">
+                    </div>
+                </div>
+                <template x-for="(q, idx) in (activeSurveySchema || [])" :key="q.id">
+                    <div :class="q.show_if ? 'ml-5 border-l-2 border-yellow-500/40' : ''" class="glass-panel rounded-lg p-3">
+                        <div class="flex items-center gap-1.5 mb-1">
+                            <span class="text-[10px] font-bold text-slate-500 uppercase" x-text="q.type"></span>
+                            <template x-if="q.show_if">
+                                <span class="bg-yellow-500/20 text-yellow-400 text-[10px] font-bold px-1.5 py-0.5 rounded uppercase">Sub</span>
+                            </template>
+                        </div>
+                        <p class="text-xs font-medium text-slate-200" x-text="(idx+1) + '. ' + q.question"></p>
+                        <div x-show="q.type === 'select'" class="mt-1.5 pl-2 border-l border-slate-600">
+                            <template x-for="opt in (q.options || [])">
+                                <p class="text-[11px] text-slate-400" x-text="'• ' + opt"></p>
+                            </template>
+                        </div>
+                        <div x-show="q.system_tags && q.system_tags.length > 0" class="mt-1.5 flex flex-wrap gap-1">
+                            <template x-for="tag in (q.system_tags || [])">
+                                <span class="bg-blue-500/20 text-blue-300 text-[10px] font-semibold px-1.5 py-0.5 rounded" x-text="tag"></span>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+            </div>
+
+            <!-- Active: Field Collection Phase -->
+            <div x-show="activeSurvey && activeSurvey.status === 'active'" class="p-4">
+                <div class="mb-3">
+                    <h3 class="text-sm font-bold text-white" x-text="activeSurvey?.title"></h3>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Field Collection Active</p>
+                    <span class="inline-block mt-1.5 bg-emerald-500/20 text-emerald-400 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">Live</span>
+                </div>
+
+                <!-- Finish Survey button -->
+                <button @click="finishSurvey(activeSurvey.id)" :disabled="isFinishing"
+                        class="w-full bg-red-900/50 hover:bg-red-800/70 border border-red-700/50 text-red-300 text-xs font-semibold py-1.5 rounded-lg transition-colors duration-200 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                    <svg x-show="!isFinishing" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z"/>
+                    </svg>
+                    <svg x-show="isFinishing" class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                    <span x-text="isFinishing ? 'Finishing & Analysing...' : 'Finish Survey'"></span>
+                </button>
+                <div x-show="finishResult" x-transition
+                     class="mt-2 text-[10px] font-semibold px-2.5 py-1.5 rounded-lg"
+                     :class="finishResult?.success ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'"
+                     x-text="finishResult?.message">
+                </div>
+            </div>
+
+            <!-- Finished: Analysis + Report -->
+            <div x-show="activeSurvey && activeSurvey.status === 'finished'" class="p-4">
+                <!-- Header with Analyze button -->
+                <div class="flex items-start justify-between gap-2 mb-3">
+                    <div class="min-w-0">
+                        <h3 class="text-sm font-semibold text-white truncate" x-text="activeSurvey?.title"></h3>
+                        <p class="text-[10px] text-slate-400 mt-0.5">H3 Geospatial Analysis</p>
+                        <span class="inline-block mt-1 bg-slate-500/20 text-slate-400 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">Finished</span>
+                    </div>
+                    <button @click="generateReport()" :disabled="isLoading"
+                            class="flex-shrink-0 bg-accent hover:bg-accent_hover text-white text-xs font-semibold py-1.5 px-3 rounded-lg shadow-lg shadow-blue-500/30 transition-all duration-200 flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <svg x-show="!isLoading" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                        <svg x-show="isLoading" class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                        <span x-text="isLoading ? 'Analyzing...' : 'Analyze'"></span>
+                    </button>
+                </div>
+
+                <!-- Loading -->
+                <div x-show="isLoading" class="flex flex-col items-center py-10 text-blue-400">
+                    <div class="loader border-4 border-slate-600 rounded-full w-8 h-8 mb-3"></div>
+                    <p class="text-xs animate-pulse font-medium">Calling Gemini...</p>
+                </div>
+
+                <!-- Empty: no analysis yet -->
+                <div x-show="!reportText && !isLoading" class="flex flex-col items-center py-10 text-slate-500">
+                    <svg class="w-10 h-10 mb-3 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                    <p class="text-xs">Click Analyze to generate the situation report</p>
+                </div>
+
+                <!-- Report -->
+                <div x-show="reportText && !isLoading" x-html="renderMarkdown(reportText)" class="markdown-body"></div>
+
+                <div x-show="cachedAt && !isLoading" class="mt-4 pt-3 border-t border-slate-700/50 text-[10px] text-slate-500 font-mono">
+                    Cache hit at <span x-text="cachedAt"></span>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ── CENTER: Map (always visible) ── -->
+    <div class="flex-1 relative overflow-hidden">
+        <div id="map" class="absolute inset-0 w-full h-full bg-slate-900"></div>
+
+        <!-- Live Heatmap badge -->
+        <div x-show="activeSurvey && activeSurvey.status === 'finished' && heatmapActive"
+             class="absolute bottom-4 left-4 glass-panel px-3 py-1.5 rounded-lg text-xs font-semibold text-white z-10 flex items-center gap-2 border border-slate-700 pointer-events-none">
+            <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
+            LIVE HEATMAP
+        </div>
+
+        <!-- Selected Hex indicator -->
+        <div x-show="selectedHex"
+             class="absolute top-4 left-4 glass-panel rounded-lg px-3 py-2 z-10 border border-slate-600 pointer-events-none">
+            <p class="text-[10px] text-slate-400 uppercase tracking-wider">Selected Hex</p>
+            <p class="text-xs font-mono text-white mt-0.5" x-text="selectedHex"></p>
+        </div>
+
+        <!-- Panel toggle (shown when panel is closed) -->
+        <button x-show="!urgentPanelOpen" @click="urgentPanelOpen = true"
+                class="absolute top-4 right-4 z-10 glass-panel border border-yellow-500/40 text-yellow-400 hover:border-yellow-400 hover:text-yellow-300 px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition-all duration-200 shadow-lg">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-2.694-.833-3.464 0L3.34 16.5c-.77.833.192 2.5 1.732 2.5z"/>
+            </svg>
+            Urgent Needs
+            <span x-show="getUrgentCount() > 0"
+                  class="bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                  x-text="getUrgentCount()"></span>
+        </button>
+    </div>
+
+    <!-- ── RIGHT: Urgent Triage Panel ── -->
+    <div x-show="urgentPanelOpen" class="w-96 flex-shrink-0 glass-panel border-l border-slate-700/30 flex flex-col overflow-hidden">
+
+        <!-- Panel Header -->
+        <div class="px-4 py-3 border-b border-slate-700/30 flex-shrink-0">
+            <div class="flex items-start justify-between mb-2.5">
+                <div>
+                    <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                        Urgent Triage Needs
+                        <span x-show="getUrgentCount() > 0"
+                              class="bg-red-500/20 text-red-400 text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                              x-text="getUrgentCount()"></span>
+                    </h2>
+                    <p class="text-[10px] text-slate-500 mt-0.5">Global · All Surveys</p>
+                </div>
+                <button @click="urgentPanelOpen = false"
+                        class="text-slate-400 hover:text-white transition-colors p-1 rounded hover:bg-slate-700/50 flex-shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+            <!-- Filter row 1: show resolved + sort order -->
+            <div class="flex items-center gap-2">
+                <button @click="showCompleted = !showCompleted"
+                        :class="showCompleted ? 'bg-slate-600/60 border-slate-500 text-slate-200' : 'border-slate-600 text-slate-400 hover:text-slate-300 hover:border-slate-500'"
+                        class="text-[10px] font-semibold px-2.5 py-1 rounded-md border transition-all duration-200">
+                    <span x-text="showCompleted ? 'Showing resolved' : 'Show resolved'"></span>
+                </button>
+                <select x-model="sortOrder"
+                        class="ml-auto text-[10px] font-semibold bg-slate-800 border border-slate-600 text-slate-300 rounded-md px-2 py-1 focus:outline-none focus:ring-1 focus:ring-accent">
+                    <option value="newest">Newest first</option>
+                    <option value="oldest">Oldest first</option>
+                </select>
+            </div>
+            <!-- Filter row 2: problem tag + hex search -->
+            <div class="flex gap-2 mt-2">
+                <select x-model="filterTag"
+                        class="flex-1 text-[10px] font-semibold bg-slate-800 border border-slate-600 text-slate-300 rounded-md px-2 py-1 focus:outline-none focus:ring-1 focus:ring-accent">
+                    <option value="">All problems</option>
+                    <template x-for="tag in getAvailableTags()" :key="tag">
+                        <option :value="tag" x-text="tag.replace(/_/g, ' ')"></option>
+                    </template>
+                </select>
+                <input type="text" x-model="filterHex" placeholder="Search hex…"
+                       class="flex-1 text-[10px] bg-slate-800 border border-slate-600 text-slate-300 placeholder-slate-500 rounded-md px-2 py-1 focus:outline-none focus:ring-1 focus:ring-accent">
+            </div>
+        </div>
+
+        <!-- Task List -->
+        <div class="flex-1 overflow-y-auto custom-scrollbar min-h-0 p-3 space-y-2">
+
+            <!-- Empty state -->
+            <div x-show="getAnomaliesByHex().length === 0"
+                 class="flex flex-col items-center justify-center py-16 text-slate-500 text-center">
+                <svg class="w-10 h-10 mb-3 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <p class="text-xs font-medium">No active urgent needs</p>
+                <p class="text-[10px] mt-1 text-slate-600">Run analysis on a survey to populate</p>
+            </div>
+
+            <!-- Hex Task Groups -->
+            <template x-for="group in getAnomaliesByHex()" :key="group.hex_id">
+                <div @click="group.hex_center && toggleHex(group.hex_id, group.hex_center.lat, group.hex_center.lng)"
+                     :class="[
+                         selectedHex === group.hex_id
+                             ? 'border-accent/60 bg-accent/10 shadow-md shadow-blue-500/10'
+                             : 'border-slate-700/60 bg-slate-800/40 hover:border-slate-500/60 hover:bg-slate-800/60',
+                         group.hex_center ? 'cursor-pointer' : 'cursor-default'
+                     ]"
+                     class="rounded-lg border p-3 transition-all duration-200">
+
+                    <!-- Hex row -->
+                    <div class="flex items-center justify-between mb-2">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <svg class="w-3 h-3 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+                            </svg>
+                            <span class="text-[11px] font-mono text-slate-300 truncate" x-text="group.hex_id" :title="group.hex_id"></span>
+                        </div>
+                        <span :class="statusBadgeClass(group.status)"
+                              class="text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 ml-1 capitalize"
+                              x-text="group.status.replace('_', ' ')"></span>
+                    </div>
+
+                    <!-- Tags -->
+                    <div class="flex flex-wrap gap-1 mb-2">
+                        <template x-for="a in group.anomalies" :key="a.id">
+                            <span :class="tagColor(a.system_tag)"
+                                  class="text-[10px] px-1.5 py-0.5 rounded font-medium"
+                                  x-text="a.system_tag.replace(/_/g, ' ')"></span>
+                        </template>
+                    </div>
+
+                    <!-- Triage Brief (per-hex AI analysis) -->
+                    <div x-show="group.anomalies[0]?.hex_sitrep" class="mb-2.5" @click.stop>
+                        <button @click="toggleHexExpand(group.hex_id)"
+                                class="w-full flex items-center justify-between text-[10px] font-semibold text-slate-400 hover:text-slate-200 transition-colors py-1 border-t border-slate-700/50">
+                            <span class="flex items-center gap-1">
+                                <svg class="w-3 h-3 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                                </svg>
+                                Triage Brief
+                            </span>
+                            <svg :class="expandedHex[group.hex_id] ? 'rotate-180' : ''"
+                                 class="w-3 h-3 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                            </svg>
+                        </button>
+                        <div x-show="expandedHex[group.hex_id]" x-transition
+                             class="mt-1 rounded-lg bg-slate-900/70 border border-slate-700/50 px-3 py-2 markdown-body">
+                            <div x-html="renderMarkdown(group.anomalies[0].hex_sitrep || '')"></div>
+                        </div>
+                    </div>
+
+                    <!-- Volunteer Field Log -->
+                    <div x-show="group.volunteer_resolved_by" x-cloak
+                         class="mb-2.5 px-2 py-1.5 rounded bg-emerald-900/30 border border-emerald-700/40">
+                        <p class="text-[10px] text-emerald-400 font-semibold">
+                            Field report:
+                            <span class="font-bold" x-text="group.volunteer_resolved_name || group.volunteer_resolved_by"></span>
+                            marked done at
+                            <span x-text="group.volunteer_resolved_at ? new Date(group.volunteer_resolved_at).toLocaleString(undefined, {dateStyle:'medium', timeStyle:'short'}) : ''"></span>
+                        </p>
+                    </div>
+
+                    <!-- Action -->
+                    <div @click.stop class="space-y-1.5">
+                        <!-- Dispatch: visible when any tag is still pending -->
+                        <button x-show="group.anomalies.some(a => a.status === 'pending')"
+                                @click="updateHexStatus(group.hex_id, 'in_progress', group.anomalies)"
+                                class="w-full bg-blue-600/70 hover:bg-blue-600 border border-blue-500/40 text-white text-xs font-semibold py-1.5 rounded-md transition-colors duration-200">
+                            Dispatch Team
+                        </button>
+                        <!-- Resolve: visible when all tags are in_progress (group worst = in_progress) -->
+                        <button x-show="group.status === 'in_progress'"
+                                @click="updateHexStatus(group.hex_id, 'resolved', group.anomalies)"
+                                class="w-full bg-emerald-600/70 hover:bg-emerald-600 border border-emerald-500/40 text-white text-xs font-semibold py-1.5 rounded-md transition-colors duration-200">
+                            Mark Resolved
+                        </button>
+                        <div x-show="group.status === 'resolved'"
+                             class="w-full text-center text-emerald-500 text-[11px] font-semibold py-1.5 flex items-center justify-center gap-1.5">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                            Resolved
+                        </div>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </div>
+
+</main>
+
+<!-- ============ DISPATCH MODAL ============ -->
+<div x-show="dispatchModal.open" x-cloak
+     class="fixed inset-0 z-50 flex items-center justify-center"
+     style="background: rgba(0,0,0,0.6); backdrop-filter: blur(4px);">
+    <div class="glass-panel rounded-xl p-6 w-full max-w-sm shadow-2xl border border-slate-600/50"
+         @click.stop>
+        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Dispatch Team</p>
+        <p class="text-sm font-semibold text-white mb-4">Configure this task before sending to volunteers</p>
+
+        <!-- Issue selection -->
+        <div class="mb-4">
+            <p class="text-xs text-slate-400 uppercase tracking-wider mb-2">Issues to dispatch</p>
+            <div class="flex flex-wrap gap-1.5">
+                <template x-for="a in dispatchModal.pendingTags" :key="a.id">
+                    <button @click="toggleDispatchTag(a.system_tag)"
+                            :class="dispatchModal.selectedTags.includes(a.system_tag)
+                                ? tagColor(a.system_tag) + ' ring-1 ring-current'
+                                : 'bg-slate-700/50 text-slate-500 hover:text-slate-300'"
+                            class="text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider transition-all duration-150"
+                            x-text="a.system_tag.replace(/_/g, ' ')">
+                    </button>
+                </template>
+            </div>
+            <p x-show="dispatchModal.selectedTags.length === 0"
+               class="text-[10px] text-red-400 mt-1.5">Select at least one issue to dispatch.</p>
+        </div>
+
+        <!-- Radius slider -->
+        <div class="mb-4">
+            <div class="flex justify-between items-center mb-2">
+                <label class="text-xs text-slate-400 uppercase tracking-wider">Broadcast Radius</label>
+                <span class="text-sm font-bold text-blue-400"
+                      x-text="dispatchModal.radius >= 1000 ? (dispatchModal.radius / 1000).toFixed(1) + ' km' : dispatchModal.radius + ' m'"></span>
+            </div>
+            <input type="range" min="100" max="5000" step="100"
+                   x-model.number="dispatchModal.radius"
+                   class="w-full accent-blue-500 cursor-pointer" />
+            <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                <span>100 m</span><span>5 km</span>
+            </div>
+        </div>
+
+        <!-- Instructions for volunteers -->
+        <div class="mb-5">
+            <label class="text-xs text-slate-400 uppercase tracking-wider block mb-1.5">
+                Instructions for volunteers
+                <span class="normal-case text-slate-600 ml-1">(optional)</span>
+            </label>
+            <textarea x-model="dispatchModal.message"
+                      rows="3"
+                      placeholder="e.g. Focus on northern cluster. Bring water testing kits."
+                      class="w-full text-xs bg-slate-800 border border-slate-600 text-slate-200 placeholder-slate-600 rounded-md px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent resize-none"></textarea>
+        </div>
+
+        <!-- Actions -->
+        <div class="flex gap-3">
+            <button @click="dispatchModal.open = false"
+                    class="flex-1 text-xs font-semibold py-2 rounded border border-slate-600 text-slate-300 hover:border-slate-400 hover:text-white transition-colors duration-150">
+                Cancel
+            </button>
+            <button @click="confirmDispatch()"
+                    :disabled="dispatchModal.loading || dispatchModal.selectedTags.length === 0"
+                    class="flex-1 text-xs font-semibold py-2 rounded bg-blue-600 hover:bg-blue-500 text-white transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed">
+                <span x-show="!dispatchModal.loading">Confirm Dispatch</span>
+                <span x-show="dispatchModal.loading">Dispatching...</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ============ CREATE SURVEY TAB ============ -->
+<main x-show="currentTab === 'create'" x-cloak class="flex-1 p-6 overflow-y-auto custom-scrollbar">
+    <div class="max-w-3xl mx-auto">
+
+        <div class="glass-panel rounded-xl p-6 mb-6">
+            <h2 class="text-lg font-bold text-white mb-4">New Survey Details</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Survey Title</label>
+                    <input type="text" x-model="builder.title" placeholder="e.g. Water Access Assessment" class="w-full bg-slate-800 border border-slate-600 rounded-lg p-2.5 text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-accent focus:border-accent">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Objective</label>
+                    <input type="text" x-model="builder.objective" placeholder="e.g. Track water infrastructure failures" class="w-full bg-slate-800 border border-slate-600 rounded-lg p-2.5 text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-accent focus:border-accent">
+                </div>
+            </div>
+            <!-- Coverage Zone: map click-to-pin + radius slider -->
+            <div class="mt-4 pt-4 border-t border-slate-700/50">
+                <div class="flex items-center justify-between mb-1.5">
+                    <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Coverage Zone</label>
+                    <button x-show="builder.target_lat" @click="clearBuilderLocation()"
+                            class="text-[10px] font-semibold text-red-400 hover:text-red-300 transition-colors">Clear pin</button>
+                </div>
+                <p class="text-[11px] text-slate-500 mb-2">Click the map to set the zone centre. Volunteers outside the radius will be blocked from submitting.</p>
+                <div id="builder-map" class="w-full rounded-lg border border-slate-700/50" style="height: 200px;"></div>
+
+                <!-- Radius slider -->
+                <div class="mt-3 space-y-1.5">
+                    <div class="flex items-center justify-between text-[11px]">
+                        <span class="text-slate-400 font-medium">Allowed radius</span>
+                        <span class="text-white font-bold tabular-nums"
+                              x-text="builder.allowed_radius_meters >= 1000 ? (builder.allowed_radius_meters / 1000).toFixed(1) + ' km' : builder.allowed_radius_meters + ' m'"></span>
+                    </div>
+                    <input type="range" x-model.number="builder.allowed_radius_meters"
+                           @input="updateBuilderRadius()"
+                           min="100" max="5000" step="100"
+                           class="w-full h-1.5 rounded-full accent-accent cursor-pointer">
+                    <div class="flex justify-between text-[10px] text-slate-600">
+                        <span>100 m</span><span>5 km</span>
+                    </div>
+                </div>
+
+                <!-- Coordinates readout -->
+                <div class="mt-2 text-[10px] font-mono h-4">
+                    <template x-if="builder.target_lat">
+                        <span class="text-slate-400">
+                            Lat <span class="text-slate-200" x-text="builder.target_lat.toFixed(5)"></span>
+                            &nbsp; Lng <span class="text-slate-200" x-text="builder.target_lng.toFixed(5)"></span>
+                        </span>
+                    </template>
+                    <template x-if="!builder.target_lat">
+                        <span class="text-slate-600">No location set — click the map to pin the zone centre</span>
+                    </template>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-4 border-t border-slate-700/50 mt-4">
+                <button @click="builderStartAdd('top')" :disabled="builderIsEditing" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition shadow disabled:opacity-50">
+                    + Add Question
+                </button>
+                <button @click="publishSurvey()"
+                        :disabled="isPublishing || publishCooldown > 0 || builder.schema.length === 0"
+                        class="bg-accent hover:bg-accent_hover text-white font-semibold py-2.5 px-6 rounded-lg shadow-lg shadow-blue-500/30 transition-all duration-200 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                    <svg x-show="isPublishing" class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                    <span x-text="isPublishing ? 'Publishing with AI...' : (publishCooldown > 0 ? 'Cooldown (' + publishCooldown + 's)' : 'Publish Survey')"></span>
+                </button>
+            </div>
+        </div>
+
+        <div x-show="publishResult" x-transition class="mb-6 rounded-xl p-4 text-sm font-medium" :class="publishResult?.success ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-red-500/20 text-red-300 border border-red-500/30'">
+            <span x-text="publishResult?.message"></span>
+        </div>
+
+        <div x-show="builder.schema.length === 0 && !builderIsEditing" class="glass-panel rounded-xl p-12 text-center text-slate-500">
+            <svg class="w-12 h-12 mx-auto mb-3 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 4v16m8-8H4"></path></svg>
+            <p>Add your first question to begin building the survey.</p>
+        </div>
+
+        <div class="space-y-4">
+            <template x-for="(q, index) in builder.schema" :key="q.id">
+                <div class="relative group" style="padding-top: 6px; padding-bottom: 6px;">
+                    <!-- TOP + button -->
+                    <div class="absolute top-0 left-1/2 transform -translate-x-1/2 opacity-0 group-hover:opacity-100 transition duration-200 z-10" x-show="!builderIsEditing">
+                        <button @click="builderStartAddAbove(index)" class="bg-accent text-white rounded-full w-6 h-6 flex items-center justify-center shadow hover:bg-accent_hover text-lg leading-none pb-0.5" title="Insert Above">+</button>
+                    </div>
+
+                    <div x-show="builderEditingIndex !== index"
+                         :class="q.show_if ? 'ml-10 border-l-2 border-yellow-500/40' : ''"
+                         class="glass-panel rounded-lg p-4 transition relative hover:border-slate-500">
+                        <div class="flex justify-between items-start mb-2">
+                            <div class="flex-1">
+                                <div class="flex items-center gap-2 mb-1">
+                                    <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider" x-text="'Type: ' + q.type"></span>
+                                    <template x-if="q.show_if">
+                                        <span class="bg-yellow-500/20 text-yellow-400 text-[10px] font-bold px-2 py-0.5 rounded uppercase">Sub-Question</span>
+                                    </template>
+                                </div>
+                                <h3 class="text-sm font-semibold text-slate-200" x-text="(index + 1) + '. ' + q.question"></h3>
+                            </div>
+                            <div class="opacity-0 group-hover:opacity-100 transition duration-200 flex gap-3 ml-4">
+                                <button @click="builderStartEdit(index)" :disabled="builderIsEditing" class="text-blue-400 hover:text-blue-300 text-xs font-bold disabled:opacity-50">Edit</button>
+                                <button @click="builderDeleteQuestion(index)" :disabled="builderIsEditing" class="text-red-400 hover:text-red-300 text-xs font-bold disabled:opacity-50">Delete</button>
+                            </div>
+                        </div>
+                        <div x-show="q.type === 'select'" class="mt-2 pl-3 border-l border-slate-600">
+                            <template x-for="opt in (q.options || [])">
+                                <p class="text-xs text-slate-400" x-text="'• ' + opt"></p>
+                            </template>
+                        </div>
+                    </div>
+
+                    <!-- BOTTOM + button -->
+                    <div class="absolute bottom-0 left-1/2 transform -translate-x-1/2 opacity-0 group-hover:opacity-100 transition duration-200 z-10" x-show="!builderIsEditing">
+                        <button @click="builderStartAdd(index)" class="bg-accent text-white rounded-full w-6 h-6 flex items-center justify-center shadow hover:bg-accent_hover text-lg leading-none pb-0.5" title="Insert Below">+</button>
+                    </div>
+
+                    <!-- Phase 1: Sub-question or New question? -->
+                    <div x-show="builderShowConditionPrompt && builderInsertPosition === index" class="border-2 border-dashed border-blue-400/50 p-6 text-center my-6 rounded-xl relative z-20 glass-panel">
+                        <h4 class="font-bold text-blue-300 mb-1">Add as sub-question or new question?</h4>
+                        <p class="text-xs text-slate-400 mb-4">Parent: <span class="text-slate-200 font-semibold" x-text="builderPossibleParent && builderPossibleParent.question"></span></p>
+                        <div class="flex flex-col sm:flex-row justify-center gap-4">
+                            <button @click="builderChooseCondition(true)" class="bg-yellow-500/20 text-yellow-300 border border-yellow-500/30 px-4 py-3 rounded-lg font-bold hover:bg-yellow-500/30 transition">Sub-Question</button>
+                            <button @click="builderChooseCondition(false)" class="bg-slate-700 text-slate-200 border border-slate-600 px-4 py-3 rounded-lg font-bold hover:bg-slate-600 transition">New Question</button>
+                        </div>
+                        <button @click="builderResetState()" class="mt-4 text-sm text-red-400 font-semibold hover:underline">Cancel</button>
+                    </div>
+
+                    <!-- Phase 2: Triggered on? -->
+                    <div x-show="builderShowTriggerPrompt && builderInsertPosition === index" class="border-2 border-dashed border-yellow-400/50 p-6 text-center my-6 rounded-xl relative z-20 glass-panel">
+                        <h4 class="font-bold text-yellow-300 mb-1">Triggered on?</h4>
+                        <p class="text-xs text-slate-400 mb-4">Show this sub-question when the parent answer is:</p>
+                        <div class="flex flex-row justify-center gap-4 flex-wrap">
+                            <template x-for="opt in builderTriggerOptions" :key="opt.label">
+                                <button @click="builderChooseTrigger(opt.value)"
+                                        class="bg-yellow-500/20 text-yellow-300 border border-yellow-500/30 px-5 py-2 rounded-lg font-bold hover:bg-yellow-500/30 transition"
+                                        x-text="opt.label"></button>
+                            </template>
+                        </div>
+                        <button @click="builderResetState()" class="mt-4 text-sm text-red-400 font-semibold hover:underline">Cancel</button>
+                    </div>
+
+                    <div x-show="builderEditingIndex === index" x-transition class="border border-accent/50 rounded-xl p-5 glass-panel shadow-inner my-4 relative z-20">
+                        <div class="flex justify-between items-center mb-4 border-b border-slate-700/50 pb-2">
+                            <h4 class="font-bold text-blue-300" x-text="builderIsAdding ? 'Create New Question' : 'Edit Question'"></h4>
+                            <template x-if="builderActiveQ.show_if">
+                                <span class="bg-yellow-500/20 text-yellow-400 text-xs font-bold px-2 py-1 rounded uppercase">Sub-Question</span>
+                            </template>
+                        </div>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-400 mb-1">Question Text</label>
+                                <input type="text" x-model="builderActiveQ.question" class="w-full bg-slate-800 border border-slate-600 rounded-lg p-2 text-sm text-white focus:ring-2 focus:ring-accent focus:border-accent">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-400 mb-1">Answer Type</label>
+                                <select x-model="builderActiveQ.type" class="w-full bg-slate-800 border border-slate-600 rounded-lg p-2 text-sm text-white focus:ring-2 focus:ring-accent focus:border-accent">
+                                    <option value="boolean">Yes / No (Boolean)</option>
+                                    <option value="number">Numeric (Integer)</option>
+                                    <option value="select">Multiple Choice (Dropdown)</option>
+                                </select>
+                            </div>
+                            <div x-show="builderActiveQ.type === 'select'" class="bg-slate-800/50 p-4 border border-slate-700 rounded-lg">
+                                <label class="block text-xs font-semibold text-slate-400 mb-2">Dropdown Options</label>
+                                <template x-for="(opt, optIdx) in builderActiveQ.options" :key="optIdx">
+                                    <div class="flex items-center gap-2 mb-2">
+                                        <input type="text" x-model="builderActiveQ.options[optIdx]" class="flex-1 bg-slate-900 border border-slate-600 rounded p-1.5 text-sm text-white" placeholder="Option text...">
+                                        <button @click="builderActiveQ.options.splice(optIdx, 1)" class="text-red-400 hover:text-red-300 font-bold px-2">&times;</button>
+                                    </div>
+                                </template>
+                                <button @click="builderActiveQ.options.push('')" class="text-xs text-blue-400 font-medium hover:underline mt-1">+ Add option</button>
+                            </div>
+                            <div class="flex justify-end gap-3 pt-4 border-t border-slate-700/50">
+                                <button @click="builderCancelEdit()" class="px-4 py-2 text-slate-400 font-medium hover:bg-slate-700 rounded-lg transition">Cancel</button>
+                                <button @click="builderSaveQuestion()" class="px-4 py-2 bg-accent text-white font-medium hover:bg-accent_hover rounded-lg transition shadow">Save</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </template>
+        </div>
+
+    </div>
+</main>
+
+<script src="https://maps.googleapis.com/maps/api/js?key={{ GOOGLE_MAPS_API_KEY }}&libraries=visualization"></script>
+
+</body>
+</html>

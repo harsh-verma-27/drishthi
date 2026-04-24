@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en" style="height:100%;overflow:hidden;">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Field App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="{{ url_for('static', filename='js/tags.js') }}"></script>
+    <script defer src="{{ url_for('static', filename='js/volunteer_dashboard.js') }}"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        dark:         '#0f172a',
+                        panel:        '#1e293b',
+                        accent:       '#3b82f6',
+                        accent_hover: '#2563eb',
+                        surface:      '#334155'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        [x-cloak] { display: none !important; }
+        body { background-color: #0f172a; color: #f8fafc; font-family: 'Inter', sans-serif; margin: 0; padding: 0; }
+        .glass-panel { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.08); }
+        #vol-map { width: 100%; height: 100%; }
+        .loader { border-top-color: #3b82f6; animation: spinner 1.5s linear infinite; }
+        @keyframes spinner { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(30,41,59,0.5); border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(71,85,105,0.8); border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(148,163,184,1); }
+    </style>
+</head>
+<body x-data="fieldApp()" x-init="init()" class="h-screen flex flex-col antialiased overflow-hidden relative">
+
+<!-- ============ NAV BAR ============ -->
+<nav class="glass-panel sticky top-0 z-50 px-6 py-3 flex items-center justify-between flex-shrink-0">
+    <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center font-bold text-white shadow-lg shadow-emerald-500/40">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+        </div>
+        <h1 class="text-xl font-bold tracking-tight text-white">Field App</h1>
+    </div>
+
+    <div class="flex items-center gap-4">
+        <template x-if="user">
+            <div class="flex items-center gap-3">
+                <div class="text-right">
+                    <p class="text-sm font-semibold text-white" x-text="user.name"></p>
+                    <p class="text-[10px] text-slate-400 uppercase tracking-widest" x-text="user.ngo_id"></p>
+                </div>
+                <button @click="profileOpen = !profileOpen"
+                        class="w-8 h-8 rounded-full bg-emerald-600/30 border border-emerald-500/40 flex items-center justify-center text-emerald-400 font-bold text-sm hover:bg-emerald-600/50 hover:border-emerald-400/60 transition-colors duration-150 cursor-pointer"
+                        x-text="user.name.charAt(0)"
+                        title="Edit profile"></button>
+            </div>
+        </template>
+        <a href="/logout"
+           class="text-xs font-semibold tracking-widest uppercase text-slate-400 border border-slate-600 px-3 py-1.5 rounded hover:border-slate-300 hover:text-slate-200 transition-colors duration-200">
+            Logout
+        </a>
+    </div>
+</nav>
+
+<!-- ============ PROFILE PANEL ============ -->
+<div x-show="profileOpen" x-cloak
+     @click.outside="profileOpen = false"
+     class="absolute top-14 right-4 z-50 glass-panel rounded-xl shadow-2xl w-72 p-4 border border-slate-700/50">
+
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-3">
+        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">My Profile</p>
+        <button @click="profileOpen = false" class="text-slate-500 hover:text-slate-300 transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+        </button>
+    </div>
+
+    <!-- Identity -->
+    <div class="flex items-center gap-3 mb-4 pb-3 border-b border-slate-700/40">
+        <div class="w-10 h-10 rounded-full bg-emerald-600/30 border border-emerald-500/40 flex items-center justify-center text-emerald-400 font-bold"
+             x-text="user && user.name.charAt(0)"></div>
+        <div>
+            <p class="text-sm font-semibold text-white" x-text="user && user.name"></p>
+            <p class="text-[10px] text-slate-400 uppercase tracking-widest" x-text="user && user.ngo_id"></p>
+        </div>
+    </div>
+
+    <!-- Skills -->
+    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Skills</p>
+    <p class="text-[10px] text-slate-500 mb-3">Toggle the crisis categories you specialise in. Your matching tasks will surface first.</p>
+    <div class="flex flex-wrap gap-1.5 mb-4">
+        <template x-for="tag in ALL_SKILLS" :key="tag">
+            <button @click="toggleSkill(tag)"
+                    :class="hasSkill(tag)
+                        ? tagColor(tag) + ' ring-1 ring-current opacity-100'
+                        : 'bg-slate-700/50 text-slate-500 hover:text-slate-300'"
+                    class="text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider transition-all duration-150"
+                    x-text="tag.replace(/_/g, ' ')"></button>
+        </template>
+    </div>
+
+    <!-- Save -->
+    <button @click="saveProfile()"
+            :disabled="profileSaving"
+            class="w-full text-xs font-semibold py-2 rounded bg-emerald-600 hover:bg-emerald-500 text-white transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed">
+        <span x-show="!profileSaving">Save changes</span>
+        <span x-show="profileSaving">Saving...</span>
+    </button>
+</div>
+
+<!-- ============ MAIN CONTENT ============ -->
+<main class="flex overflow-hidden flex-1" style="height: calc(100vh - 52px);">
+
+    <!-- ── LEFT: Task List ── -->
+    <aside class="w-96 flex-shrink-0 glass-panel border-r border-slate-700/30 flex flex-col overflow-hidden">
+
+        <!-- Header -->
+        <div class="p-4 border-b border-slate-700/30 flex-shrink-0">
+            <div class="flex items-center justify-between mb-1">
+                <h2 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Active Tasks & Surveys</h2>
+                <button @click="fetchItems()"
+                        class="text-[10px] text-slate-500 hover:text-slate-300 transition-colors duration-150 flex items-center gap-1">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                    </svg>
+                    Refresh
+                </button>
+            </div>
+
+            <!-- Summary counters -->
+            <div class="flex gap-3 mt-2">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    <span class="text-[11px] text-slate-400">
+                        <span class="font-semibold text-white" x-text="inProgressCount()"></span> active
+                    </span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <span class="text-[11px] text-slate-400">
+                        <span class="font-semibold text-white" x-text="doneCount()"></span> reported done
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading state -->
+        <div x-show="isLoadingItems" class="flex items-center justify-center py-10 flex-shrink-0">
+            <div class="loader w-6 h-6 rounded-full border-2 border-slate-700"></div>
+        </div>
+
+        <!-- Empty state -->
+        <div x-show="!isLoadingItems && items.length === 0" x-cloak
+             class="flex flex-col items-center justify-center flex-1 p-8 text-center">
+            <svg class="w-12 h-12 text-slate-600 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                      d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <p class="text-sm font-semibold text-slate-400">All clear</p>
+            <p class="text-xs text-slate-600 mt-1">No active items for your region</p>
+        </div>
+
+        <!-- List items -->
+        <div x-show="!isLoadingItems && items.length > 0" x-cloak
+             class="flex-1 overflow-y-auto custom-scrollbar min-h-0 p-3 space-y-2">
+            <template x-for="item in items" :key="item._id">
+                <div @click="selectItem(item)"
+                     :class="[
+                         selectedItem && selectedItem._id === item._id
+                             ? 'border-emerald-500/60 bg-emerald-900/20'
+                             : 'border-slate-700 bg-slate-800/50 hover:border-slate-500',
+                         item._type === 'task' && item.volunteer_resolved_by
+                             ? 'opacity-60'
+                             : ''
+                     ]"
+                     class="p-3 rounded-lg border cursor-pointer transition-all duration-200">
+
+                    <!-- Top row: type badge + volunteer-done badge -->
+                    <div class="flex items-start justify-between gap-2 mb-2">
+                        <div class="flex flex-wrap gap-1.5">
+                            <!-- Type Badge -->
+                            <span :class="item._type === 'survey' ? 'bg-indigo-500/20 text-indigo-400' : 'bg-pink-500/20 text-pink-400'"
+                                  class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider flex-shrink-0"
+                                  x-text="item._type"></span>
+
+                            <!-- Multi-tag badges (tasks only) -->
+                            <template x-if="item._type === 'task' && item.anomalies">
+                                <template x-for="a in item.anomalies" :key="a.id">
+                                    <span :class="tagColor(a.system_tag)"
+                                          class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider"
+                                          x-text="a.system_tag.replace(/_/g, ' ')"></span>
+                                </template>
+                            </template>
+                        </div>
+
+                        <!-- Volunteer done badge -->
+                        <span x-show="item._type === 'task' && item.volunteer_resolved_by"
+                              class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider flex-shrink-0 bg-emerald-500/20 text-emerald-400">
+                            Done (you)
+                        </span>
+                    </div>
+
+                    <!-- Title -->
+                    <p class="text-xs font-semibold text-white leading-snug mb-1"
+                       x-text="item._type === 'survey' ? item.title : item.survey_title"></p>
+
+                    <!-- Hex ID (tasks only) -->
+                    <div x-show="item._type === 'task'">
+                        <p class="text-[11px] text-slate-500 font-mono" x-text="truncateHex(item.hex_id)"></p>
+                    </div>
+
+                    <!-- Description (surveys only) -->
+                    <div x-show="item._type === 'survey'">
+                        <p class="text-[10px] text-slate-500 leading-relaxed" x-text="item.objective"></p>
+                    </div>
+
+                    <!-- NGO note (shown if dispatch_message is set on any anomaly in this hex) -->
+                    <template x-if="item._type === 'task'">
+                        <template x-if="item.anomalies && item.anomalies.some(a => a.dispatch_message)">
+                            <div class="mt-2 px-2 py-1.5 rounded bg-amber-900/30 border border-amber-700/40">
+                                <p class="text-[10px] font-bold text-amber-400 uppercase tracking-widest mb-0.5">NGO Note</p>
+                                <p class="text-[11px] text-amber-200" x-text="item.anomalies.find(a => a.dispatch_message).dispatch_message"></p>
+                            </div>
+                        </template>
+                    </template>
+
+                    <!-- Action buttons -->
+                    <div x-show="selectedItem && selectedItem._id === item._id" x-cloak
+                         @click.stop
+                         class="mt-3 flex gap-2">
+
+                        <!-- Survey: begin collecting -->
+                        <button x-show="item._type === 'survey'"
+                                @click="window.location.href = '/volunteer-form/' + item.id"
+                                class="flex-1 text-[11px] font-semibold py-1.5 px-3 rounded bg-blue-600 hover:bg-blue-500 text-white transition-colors duration-150">
+                            Begin Collecting Data
+                        </button>
+
+                        <!-- Task: mark done (hidden once volunteer has reported it) -->
+                        <button x-show="item._type === 'task' && !item.volunteer_resolved_by"
+                                @click="completeTask(item)"
+                                :disabled="updatingHex === item.hex_id"
+                                class="flex-1 text-[11px] font-semibold py-1.5 px-3 rounded bg-emerald-700 hover:bg-emerald-600 text-white transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed">
+                            <span x-show="updatingHex !== item.hex_id">Mark Done</span>
+                            <span x-show="updatingHex === item.hex_id">Saving...</span>
+                        </button>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </aside>
+
+    <!-- ── RIGHT: Map ── -->
+    <div class="flex-1 relative overflow-hidden">
+        <div id="vol-map"></div>
+
+        <!-- Selected item overlay -->
+        <div x-show="selectedItem" x-cloak
+             class="absolute top-4 left-4 glass-panel rounded-xl p-4 max-w-xs shadow-xl z-10 pointer-events-none">
+            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1"
+               x-text="selectedItem && selectedItem._type === 'survey' ? 'Active Survey Area' : 'Active Task Location'"></p>
+            <p class="text-sm font-semibold text-white mb-1"
+               x-text="selectedItem && (selectedItem._type === 'survey' ? selectedItem.title : selectedItem.survey_title)"></p>
+            <p x-show="selectedItem && selectedItem._type === 'task'"
+               class="text-xs text-slate-400 font-mono mb-2"
+               x-text="selectedItem && selectedItem.hex_id"></p>
+            <!-- All anomaly tags for this location -->
+            <div x-show="selectedItem && selectedItem._type === 'task' && selectedItem.anomalies"
+                 class="flex flex-wrap gap-1">
+                <template x-if="selectedItem && selectedItem.anomalies">
+                    <template x-for="a in selectedItem.anomalies" :key="a.id">
+                        <span :class="tagColor(a.system_tag)"
+                              class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider"
+                              x-text="a.system_tag.replace(/_/g, ' ')"></span>
+                    </template>
+                </template>
+            </div>
+        </div>
+
+        <!-- No task selected hint -->
+        <div x-show="!selectedItem" x-cloak
+             class="absolute bottom-6 left-1/2 -translate-x-1/2 glass-panel rounded-full px-4 py-2 pointer-events-none">
+            <p class="text-xs text-slate-400">Select a task to navigate to its location</p>
+        </div>
+    </div>
+
+</main>
+
+<script src="https://maps.googleapis.com/maps/api/js?key={{ GOOGLE_MAPS_API_KEY }}&libraries=visualization"></script>
+</body>
+</html>
